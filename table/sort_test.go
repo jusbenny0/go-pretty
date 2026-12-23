@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"strconv"
 	"testing"
 
+	"github.com/jedib0t/go-pretty/v6/text"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -318,6 +320,48 @@ func TestTable_sortRows_NumericWithNonNumericCells(t *testing.T) {
 
 	table.SortBy([]SortBy{{Number: 1, Mode: DscAlphaNumeric}})
 	assert.Equal(t, []int{5, 3, 1, 0, 4, 2}, table.getSortedRowIndices())
+}
+
+func TestTable_sortRows_WithDirection(t *testing.T) {
+	for _, direction := range []text.Direction{text.Default, text.LeftToRight, text.RightToLeft} {
+		table := Table{}
+		table.AppendHeader(Row{"Name", "Salary"})
+		table.AppendRows([]Row{
+			{"Arya", 3000},
+			{"Jon", 200},
+			{"Tyrion", 10000},
+			{"Hodor", "n/a"},
+		})
+		table.SetColumnConfigs([]ColumnConfig{{
+			Name: "Salary",
+			TransformerHeader: func(val interface{}) string {
+				return fmt.Sprintf("%v ($)", val)
+			},
+		}})
+		table.Style().Format.Direction = direction
+
+		sortedRowIndices := func(sortBy SortBy) []int {
+			table.SortBy([]SortBy{sortBy})
+			table.Render()
+			return table.sortedRowIndices
+		}
+
+		message := fmt.Sprintf("direction: %d", direction)
+		assert.Equal(t, []int{0, 3, 1, 2}, sortedRowIndices(SortBy{Number: 1, Mode: Asc}), message)
+		assert.Equal(t, []int{1, 0, 2, 3}, sortedRowIndices(SortBy{Number: 2, Mode: AscNumeric}), message)
+		assert.Equal(t, []int{2, 0, 1, 3}, sortedRowIndices(SortBy{Number: 2, Mode: DscNumeric}), message)
+		assert.Equal(t, []int{3, 1, 0, 2}, sortedRowIndices(SortBy{Number: 2, Mode: AscAlphaNumeric}), message)
+
+		// the name of the column as rendered
+		assert.Equal(t, []int{1, 0, 2, 3}, sortedRowIndices(SortBy{Name: "Salary ($)", Mode: AscNumeric}), message)
+
+		// the custom function gets the same values with any direction
+		assert.Equal(t, []int{3, 1, 0, 2}, sortedRowIndices(SortBy{Number: 2, CustomLess: func(iStr string, jStr string) int {
+			iNum, _ := strconv.Atoi(iStr)
+			jNum, _ := strconv.Atoi(jStr)
+			return iNum - jNum
+		}}), message)
+	}
 }
 
 func TestTable_sortRows_WithName(t *testing.T) {

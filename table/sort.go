@@ -79,14 +79,15 @@ func (t *Table) getSortedRowIndices() []int {
 			isEqual, isLess := false, false
 			realI, realJ := sortedIndices[i], sortedIndices[j]
 			for _, sortBy := range parsedSortBy {
-				// extract the values/cells from the rows for comparison
+				// extract the values/cells from the rows for comparison, without
+				// the direction modifier added to every cell for rendering
 				rowI, rowJ, colIdx := t.rows[realI], t.rows[realJ], sortBy.Number-1
 				iVal, jVal := "", ""
 				if colIdx < len(rowI) {
-					iVal = rowI[colIdx]
+					iVal = strings.TrimPrefix(rowI[colIdx], t.directionModifier)
 				}
 				if colIdx < len(rowJ) {
-					jVal = rowJ[colIdx]
+					jVal = strings.TrimPrefix(rowJ[colIdx], t.directionModifier)
 				}
 
 				// compare and choose whether to continue
@@ -116,7 +117,7 @@ func (t *Table) parseSortBy(sortBy []SortBy) []SortBy {
 			colNum = t.rowsHeaderRaw[0].findColumnNumber(col.Name)
 			if colNum == 0 {
 				for idx, colName := range t.rowsHeader[0] {
-					if col.Name == colName {
+					if col.Name == strings.TrimPrefix(colName, t.directionModifier) {
 						colNum = idx + 1
 						break
 					}
