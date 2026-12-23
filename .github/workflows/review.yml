@@ -1,0 +1,29 @@
+name: review
+on: push
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.18
+      - run: git fetch -q --depth=1 origin fix/sort-with-direction && git diff --stat --exit-code FETCH_HEAD -- table text list progress && git rev-parse FETCH_HEAD
+      - name: fix
+        run: go vet ./cmd/reviewmatrix && go run ./cmd/reviewmatrix /tmp/fix.txt
+      - name: fix tests with coverage
+        run: go test -cover ./...
+      - name: base source, new test
+        run: |
+          git fetch -q --depth=1 https://github.com/jedib0t/go-pretty main && git log -1 --oneline FETCH_HEAD
+          git checkout FETCH_HEAD -- table/sort.go
+          go test ./table/ 2>&1 | grep -E -A14 '^ *--- FAIL|^ok|^FAIL' | head -90
+      - name: base
+        run: go run ./cmd/reviewmatrix /tmp/base.txt
+      - name: compare
+        run: |
+          for d in 0 1 2; do
+            grep -a "/dir$d " /tmp/base.txt > /tmp/b$d; grep -a "/dir$d " /tmp/fix.txt > /tmp/f$d
+            echo "dir$d total=$(wc -l < /tmp/b$d) changed=$(diff /tmp/b$d /tmp/f$d | grep -ac '^<' || true)"
+          done
+          diff /tmp/b1 /tmp/f1 | grep -a '^<' | cut -d/ -f3,4,5 | sort | uniq -c | sort -rn | head -50 || true
