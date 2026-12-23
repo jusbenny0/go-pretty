@@ -53,9 +53,11 @@ jobs:
       - name: Benchmark
         run: make bench BENCHTIME=200ms
 
-      # Upload all the unit-test coverage reports to Coveralls
-      - name: Upload Coverage Report
-        env:
-          COVERALLS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: goveralls -service=github -coverprofile=.coverprofile
-
+      - name: Test fails without the fix
+        run: |
+          git diff --exit-code
+          git fetch --depth=1 https://github.com/jedib0t/go-pretty main
+          git checkout FETCH_HEAD -- table/sort.go
+          if go test ./table/ > out.txt 2>&1; then echo "unexpected pass"; exit 1; fi
+          cat out.txt
+          grep -- '--- FAIL' out.txt
